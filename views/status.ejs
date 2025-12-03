@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Document</title>
+</head>
+<body>
+  <h1>Status</h1>
+  <h2 id="status-message"></h2>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const chid = urlParams.get("chid");
+
+    const messageEl = document.getElementById("status-message");
+    messageEl.textContent = "Checking payment status...";
+
+    let attempts = 0;
+    const maxAttempts = 12; // 12 x 5s = 60 seconds
+
+    const pollStatus = setInterval(async () => {
+      attempts++;
+
+      try {
+        const res = await fetch(`http://localhost:8000/status?chid=${chid}`);
+        const data = await res.json();
+
+        messageEl.textContent = data.message;
+
+        // 🔥 If payment confirms early, stop polling
+        if (data.success) {
+          clearInterval(pollStatus);
+          messageEl.textContent = data.message;
+        }
+
+        // ❗ If payment fails, stop polling
+        if (!data.success) {
+          clearInterval(pollStatus);
+          messageEl.textContent = "Payment Failed!";
+        }
+
+      } catch (e) {
+        console.error("Error checking status", e);
+        messageEl.textContent = "Error contacting server";
+      }
+
+      // ⏹️ Stop after 1 minute even if not completed
+      if (attempts >= maxAttempts) {
+        clearInterval(pollStatus);
+        messageEl.textContent += " (Timed out)";
+      }
+
+    }, 5000);
+  </script>
+
+
+</body>
+</html>
